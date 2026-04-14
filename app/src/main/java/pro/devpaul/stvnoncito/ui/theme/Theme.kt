@@ -10,14 +10,16 @@ import androidx.tv.material3.lightColorScheme
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun STVNoncitoTheme(
-    isInDarkTheme: Boolean = isSystemInDarkTheme(),
+    isInDarkTheme: Boolean = true, // Default to dark for Android TV
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (isInDarkTheme) {
         darkColorScheme(
             primary = Purple80,
             secondary = PurpleGrey80,
-            tertiary = Pink80
+            tertiary = Pink80,
+            background = DarkBackground,
+            surface = DarkSurface
         )
     } else {
         lightColorScheme(
