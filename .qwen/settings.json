@@ -3,7 +3,10 @@
     "allow": [
       "Bash(cp *)",
       "Bash(mkdir *)",
-      "Bash(./gradlew *)"
+      "Bash(./gradlew *)",
+      "Bash(convert *)",
+      "Bash(keytool *)",
+      "Bash(jarsigner *)"
     ]
   },
   "$version": 3

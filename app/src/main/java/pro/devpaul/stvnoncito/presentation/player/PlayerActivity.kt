@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -55,9 +56,10 @@ class PlayerActivity : ComponentActivity() {
         ) {
             AndroidView(
                 factory = { ctx ->
-                    player = ExoPlayer.Builder(ctx).build().also { exoPlayer ->
-                        val mediaItem = MediaItem.fromUri(Uri.parse(url))
+                    player = PlayerOptimizations.createOptimizedPlayer(ctx).also { exoPlayer ->
+                        val mediaItem = PlayerOptimizations.createLiveMediaItem(url, name)
                         exoPlayer.setMediaItem(mediaItem)
+                        PlayerOptimizations.applyBufferOptimizations(exoPlayer)
                         exoPlayer.prepare()
                         exoPlayer.playWhenReady = true
                     }
@@ -67,10 +69,24 @@ class PlayerActivity : ComponentActivity() {
                         useController = true
                         showController()
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setKeepContentOnPlayerReset(true)
                     }
                     playerView
                 },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                update = { view ->
+                    // Update player if URL changes
+                    val currentPlayer = player
+                    if (currentPlayer != null && currentPlayer.mediaItemCount > 0) {
+                        val currentUri = currentPlayer.getMediaItemAt(0).localConfiguration?.uri
+                        if (currentUri?.toString() != url) {
+                            currentPlayer.setMediaItem(
+                                PlayerOptimizations.createLiveMediaItem(url, name)
+                            )
+                            currentPlayer.prepare()
+                        }
+                    }
+                }
             )
         }
     }
@@ -80,9 +96,19 @@ class PlayerActivity : ComponentActivity() {
         player?.pause()
     }
     
+    override fun onStop() {
+        super.onStop()
+        player?.playWhenReady = false
+    }
+    
+    override fun onResume() {
+        super.onResume()
+        player?.playWhenReady = true
+    }
+    
     override fun onDestroy() {
         super.onDestroy()
-        player?.release()
+        PlayerOptimizations.safeReleasePlayer(player)
         player = null
     }
     

@@ -1,44 +1,60 @@
 package pro.devpaul.stvnoncito.presentation.viewmodel
 
 import android.app.Application
-import android.content.res.AssetManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import pro.devpaul.stvnoncito.data.model.Channel
-import pro.devpaul.stvnoncito.data.parser.M3u8Parser
+import pro.devpaul.stvnoncito.data.repository.AssetChannelRepository
+import pro.devpaul.stvnoncito.data.repository.ChannelRepository
 
 /**
- * ViewModel that manages channel data and state.
+ * ViewModel that manages channel data and state following Clean Architecture.
  */
 class ChannelsViewModel(application: Application) : AndroidViewModel(application) {
     
-    private val parser = M3u8Parser()
+    private val repository: ChannelRepository = AssetChannelRepository(application)
     
     private val _uiState = MutableStateFlow<ChannelsUiState>(ChannelsUiState.Loading)
     val uiState: StateFlow<ChannelsUiState> = _uiState.asStateFlow()
     
     init {
-        loadChannelsFromAssets()
+        loadChannels()
     }
     
-    private fun loadChannelsFromAssets() {
+    fun loadChannels() {
         viewModelScope.launch {
-            try {
-                val assetManager = getApplication<Application>().assets
-                val content = assetManager.open("colombia.m3u8")
-                    .bufferedReader()
-                    .use { it.readText() }
-                
-                val channels = parser.parse(content)
-                _uiState.value = ChannelsUiState.Success(channels)
-            } catch (e: Exception) {
-                _uiState.value = ChannelsUiState.Error(e.message ?: "Unknown error")
-            }
+            repository.loadChannels()
+                .onStart {
+                    _uiState.value = ChannelsUiState.Loading
+                }
+                .catch { e ->
+                    _uiState.value = ChannelsUiState.Error(
+                        e.message ?: "Unknown error"
+                    )
+                }
+                .collect { result ->
+                    result.fold(
+                        onSuccess = { channels ->
+                            _uiState.value = ChannelsUiState.Success(channels)
+                        },
+                        onFailure = { e ->
+                            _uiState.value = ChannelsUiState.Error(
+                                e.message ?: "Unknown error"
+                            )
+                        }
+                    )
+                }
         }
+    }
+    
+    fun refresh() {
+        loadChannels()
     }
 }
 
