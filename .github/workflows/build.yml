@@ -42,6 +42,26 @@ jobs:
           
 
 
+      - name: Create Keystore
+      
+        run: |
+        
+          keytool -genkeypair -v \
+          
+            -keystore release.jks \
+            
+            -storepass ${{ secrets.KEYSTORE_PASSWORD }} \
+            
+            -keypass ${{ secrets.KEY_PASSWORD }} \
+            
+            -alias release \
+            
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            
+            -dname "CN=AppName, OU=Dev, O=Company, L=City, ST=State, C=US"
+            
+
+
       - name: Grant execute permission
       
         run: chmod +x ./gradlew
@@ -60,12 +80,22 @@ jobs:
         
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_ALIAS: release
           
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           
-        run: ./gradlew assembleRelease
+        run: |
         
+          ./gradlew assembleRelease \
+          
+            -Pandroid.injected.keystore.path=release.jks \
+            
+            -Pandroid.injected.keystore.password=${{ secrets.KEYSTORE_PASSWORD }} \
+            
+            -Pandroid.injected.key.alias=release \
+            
+            -Pandroid.injected.key.password=${{ secrets.KEY_PASSWORD }}
+            
 
 
       - name: Upload Debug APK
@@ -89,6 +119,20 @@ jobs:
           name: stv-release
           
           path: app/build/outputs/apk/release/*-release.apk
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
